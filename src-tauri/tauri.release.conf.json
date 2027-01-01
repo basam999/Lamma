@@ -1,0 +1,8 @@
+{
+  "bundle": {
+    "resources": {
+      "../dist/licenses.md": "licenses/Interface.md",
+      "../release/Third-party.txt": "licenses/Third-party.txt"
+    }
+  }
+}

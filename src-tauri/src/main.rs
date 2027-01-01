@@ -3,6 +3,7 @@ mod convert;
 mod library;
 mod phone;
 mod session;
+mod updates;
 
 use serde_json::Value;
 use session::{Desktop, Request};
@@ -63,7 +64,12 @@ async fn set_layout(layout: String, state: State<'_, Desktop>) -> Reply {
     state.request(Request::Layout(layout)).await
 }
 #[tauri::command]
-async fn start_import(selection: library::Selection, state: State<'_, Desktop>) -> Reply {
+async fn start_import(
+    selection: library::Selection,
+    state: State<'_, Desktop>,
+    operations: State<'_, updates::Operations>,
+) -> Reply {
+    let _guard = operations.reserve().map_err(str::to_owned)?;
     state.request(Request::Import(selection)).await
 }
 #[tauri::command]
@@ -82,37 +88,10 @@ fn install_language() -> &'static str {
         "ar"
     }
 }
-#[tauri::command]
-async fn lamma_update() -> Result<Option<String>, String> {
-    let client = reqwest::Client::builder()
-        .user_agent("Lamma")
-        .timeout(std::time::Duration::from_secs(10))
-        .build()
-        .map_err(|e| e.to_string())?;
-    let response = client
-        .get("https://api.github.com/repos/basam999/Lamma/releases/latest")
-        .send()
-        .await
-        .map_err(|e| e.to_string())?;
-    if response.status() == 404 {
-        return Err("unpublished".into());
-    }
-    let body: Value = response
-        .error_for_status()
-        .map_err(|e| e.to_string())?
-        .json()
-        .await
-        .map_err(|e| e.to_string())?;
-    let tag = body["tag_name"].as_str().ok_or("Missing release tag")?;
-    let version = semver::Version::parse(tag.trim_start_matches('v')).map_err(|e| e.to_string())?;
-    Ok(
-        (version > semver::Version::parse(env!("CARGO_PKG_VERSION")).unwrap())
-            .then(|| tag.to_string()),
-    )
-}
-
 fn main() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .manage(updates::Operations::default())
         .setup(|app| {
             let dest = app.path().picture_dir()?.join("Lamma");
             let config = app.path().app_config_dir()?.join("preferences.json");
@@ -132,7 +111,8 @@ fn main() {
             start_import,
             cancel_import,
             install_language,
-            lamma_update
+            updates::lamma_update,
+            updates::install_update
         ])
         .run(tauri::generate_context!())
         .expect("Unable to open Lamma");

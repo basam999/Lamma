@@ -1,6 +1,6 @@
 {
   "productName": "Lamma",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "identifier": "io.github.basam999.lamma",
   "build": {
     "beforeDevCommand": "pnpm dev",
@@ -34,6 +34,18 @@
       "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src ipc: http://ipc.localhost; object-src 'none'; frame-src 'none'; base-uri 'none'"
     }
   },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDFEN0I1NzhFNTk2NkMzNTcKUldSWHcyWlpqbGQ3SGJnZnN6MHBiUHk2ZzhnRXpjZ1k2OHpBcFI0b0FDT0I3TkpybjlaVVp1dEcK",
+      "endpoints": [
+        "https://github.com/basam999/Lamma/releases/latest/download/latest.json"
+      ],
+      "requireSignedVersion": true,
+      "windows": {
+        "installMode": "passive"
+      }
+    }
+  },
   "bundle": {
     "active": true,
     "targets": [
@@ -44,6 +56,10 @@
       "icons/icon.png"
     ],
     "publisher": "Lamma",
+    "resources": {
+      "../LICENSE": "LICENSE.txt",
+      "../public/FONT-LICENSE.txt": "licenses/Arabic-font.txt"
+    },
     "windows": {
       "nsis": {
         "installMode": "currentUser",

@@ -2,6 +2,8 @@
   import { onMount } from "svelte";
   import { listen } from "@tauri-apps/api/event";
   import { invoke } from "@tauri-apps/api/core";
+  import { version } from "../package.json";
+  import Updates from "./Updates.svelte";
   import {
     Cable,
     Settings,
@@ -42,8 +44,7 @@
   const t = (a: string, b: string) => (ar ? a : b);
   let pending = $state(""),
     error = $state(""),
-    update = $state(""),
-    checking = $state(false);
+    installing = $state(false);
   let chosen = $state.raw(new Set<string>()),
     mode = $state("new"),
     page = $state(0),
@@ -275,25 +276,6 @@
     end = to;
     modal.showModal();
   }
-  async function check() {
-    checking = true;
-    try {
-      const version = await invoke<string | null>("lamma_update");
-      update = version
-        ? t("يتوفر إصدار ", "Available version ") + version
-        : t("لديك أحدث إصدار.", "Up to date.");
-    } catch (e) {
-      update =
-        String(e) === "unpublished"
-          ? t(
-              "لا يتوفر إصدار عام على GitHub بعد.",
-              "No public release on GitHub yet.",
-            )
-          : t("تعذر التحقق من التحديثات.", "Could not check for updates.");
-    } finally {
-      checking = false;
-    }
-  }
   function setPeriod(days: number) {
     const d = new Date();
     d.setDate(d.getDate() - days + 1);
@@ -321,7 +303,7 @@
           لَمّة
         </b><strong>Lamma</strong>
       </div>
-      <span class="demo">0.2.0</span>
+      <span class="demo">{version}</span>
     </div>
     <div class="tools">
       {#if phone?.state === "ready"}<div class="device">
@@ -825,6 +807,9 @@
 {/if}
 <dialog
   bind:this={modal}
+  oncancel={(event) => {
+    if (installing) event.preventDefault();
+  }}
   onclose={() => (peek = null)}
   class={{ viewer: panel === "view" }}
 >
@@ -843,6 +828,7 @@
     <button
       class="iconBtn"
       onclick={() => modal.close()}
+      disabled={installing}
       aria-label={t("إغلاق", "Close")}
     >
       <X size={18} />
@@ -898,17 +884,13 @@
         "Also save the original",
       )}
     </label>
-    <div class="update">
-      <span>Lamma 0.2.0</span><button
-        class="secondary"
-        onclick={check}
-        disabled={checking}
-      >
-        {checking ? "…" : t("التحقق من وجود تحديثات", "Check for updates")}
-      </button>
-      <p>{update}</p>
-    </div>
-    <button class="primary" onclick={() => modal.close()}>
+    <Updates
+      {ar}
+      {version}
+      busy={!!flow.transfer?.active || pending === "start_import"}
+      bind:installing
+    />
+    <button class="primary" disabled={installing} onclick={() => modal.close()}>
       {t("تم", "Done")}
     </button>
   {:else if panel === "date"}
