@@ -2,7 +2,7 @@
 
 Lamma copies photos and videos from an iPhone to a Windows PC over USB. Your originals stay on the phone. You can browse the camera roll, filter by date and time, show favorites, or pick individual files.
 
-By default, Lamma saves everything in one folder and keeps the original file names. It converts HEIC photos to JPG and MOV videos to MP4. You can turn either conversion off in Settings or save both versions. If two files have the same name, Lamma adds a number to the new one.
+By default, Lamma saves everything in one folder and keeps the original file names. It converts HEIC photos to JPG and MOV videos to MP4. You can turn either conversion off in Settings or save both versions. If `IMG_0001.JPG` already exists, Lamma saves the next copy as `IMG_0001 (1).JPG` to avoid overwriting it.
 
 ## Download and install
 
