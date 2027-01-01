@@ -59,33 +59,6 @@ Browse, organize, convert, and transfer your memories through a modern interface
 5. Unlock your iPhone and select **Trust** if prompted.
 6. Launch Lamma and start transferring your media.
 
-## Technology Stack
-
-![Rust](https://img.shields.io/badge/Rust-000000?style=for-the-badge&logo=rust&logoColor=white)
-![Tauri](https://img.shields.io/badge/Tauri-FFC131?style=for-the-badge&logo=tauri&logoColor=black)
-![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white)
-![Vite](https://img.shields.io/badge/Vite-646CFF?style=for-the-badge&logo=vite&logoColor=white)
-
-| Technology | Purpose |
-| :--- | :--- |
-| Rust | Native backend |
-| Tauri | Desktop application framework |
-| TypeScript | Frontend development |
-| Vite | Frontend build tooling |
-
-## Updates
-
-Lamma includes a built-in update system.
-
-To check for updates:
-
-1. Open the application.
-2. Navigate to Settings.
-3. Click **Check for Updates**.
-4. Download and install the latest version if available.
-
-You can also manually download releases from the [Releases page](https://github.com/basam999/Lamma/releases).
-
 ## Privacy
 
 Your memories belong to you.
@@ -93,20 +66,6 @@ Your memories belong to you.
 Lamma is designed around local media transfers. Your files remain under your control, without requiring cloud uploads to transfer your media.
 
 Original photos and videos are preserved on your iPhone.
-
-## Contributing
-
-Contributions are welcome and appreciated.
-
-Whether you are fixing a bug, improving performance, adding a feature, or enhancing documentation, your contributions are welcome.
-
-1. Fork the repository.
-2. Create a new branch.
-3. Make your changes.
-4. Commit your changes.
-5. Submit a Pull Request.
-
-Please ensure your changes are tested before submitting a Pull Request.
 
 ## Feedback & Support
 
