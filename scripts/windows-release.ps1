@@ -7,8 +7,24 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
+$previousFlags = $env:CARGO_ENCODED_RUSTFLAGS
+$previousCargoHome = $env:CARGO_HOME
 Push-Location (Split-Path -Parent $PSScriptRoot)
 try {
+    # Keep local paths out of Rust diagnostics embedded in distributed binaries.
+    # Native C dependencies also embed source paths, outside rustc's control.
+    # Keep the release cache outside the user's profile, in the ignored target folder.
+    $cargoHome = Join-Path $PWD 'src-tauri/target/release-cargo'
+    if ($cargoHome.StartsWith($env:USERPROFILE, [StringComparison]::OrdinalIgnoreCase)) {
+        throw 'Use a checkout outside the Windows profile when building public releases.'
+    }
+    $env:CARGO_HOME = $cargoHome
+    $flags = @(
+        "--remap-path-prefix=$env:USERPROFILE=/user"
+        "--remap-path-prefix=$cargoHome=/cargo"
+        "--remap-path-prefix=$PWD=/lamma"
+    )
+    $env:CARGO_ENCODED_RUSTFLAGS = (@($previousFlags) + $flags | Where-Object { $_ }) -join [char]31
     $project = Get-Content -Raw 'package.json' | ConvertFrom-Json
     $config = Get-Content -Raw 'src-tauri/tauri.conf.json' | ConvertFrom-Json
     $version = $project.version
@@ -21,9 +37,13 @@ try {
     $installer = Join-Path $output $asset
     $manifest = 'src-tauri/Cargo.toml'
     pnpm.cmd check
-    cargo test --release --locked --manifest-path $manifest --features tauri/custom-protocol
     & "$PSScriptRoot/notices.ps1"
     pnpm.cmd tauri build --ci --bundles nsis --config src-tauri/tauri.release.conf.json
+    cargo test --release --locked --manifest-path $manifest --features tauri/custom-protocol
+    $binary = [IO.File]::ReadAllBytes((Join-Path $PWD 'src-tauri/target/release/lamma.exe'))
+    if ([Text.Encoding]::ASCII.GetString($binary).Contains($env:USERPROFILE, [StringComparison]::OrdinalIgnoreCase)) {
+        throw 'A local profile path was found in the release build.'
+    }
     $built = "src-tauri/target/release/bundle/nsis/Lamma_$($version)_x64-setup.exe"
     if ((Get-Item -LiteralPath $built).VersionInfo.ProductVersion -ne $version) {
         throw 'Installer version mismatch.'
@@ -70,5 +90,7 @@ try {
     $checksums | Set-Content -Encoding ascii -LiteralPath "$output/SHA256SUMS.txt"
     Write-Output "Verified Lamma v$version in $output"
 } finally {
+    $env:CARGO_ENCODED_RUSTFLAGS = $previousFlags
+    $env:CARGO_HOME = $previousCargoHome
     Pop-Location
 }
