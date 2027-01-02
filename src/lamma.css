@@ -729,6 +729,21 @@ dialog::backdrop {
   min-height: 47px;
   min-width: 100px;
 }
+.shell[hidden] {
+  display: none;
+}
+.resultActions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(158px, 100%), 1fr));
+}
+.resultActions button {
+  width: 100%;
+  margin: 0;
+}
+.scanAgain {
+  margin-top: 16px;
+  padding: 6px 12px;
+}
 .rangeOptions {
   display: grid;
   grid-template-columns: repeat(2, 1fr);

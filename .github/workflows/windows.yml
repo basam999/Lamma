@@ -115,10 +115,17 @@ jobs:
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
           $tag = $env:GITHUB_REF_NAME
-          $version = (Get-Content -Raw latest.json | ConvertFrom-Json).version
+          $manifest = Get-Content -Raw latest.json | ConvertFrom-Json
+          $version = $manifest.version
           if ($tag -cne "v$version") { throw 'Update manifest and tag differ.' }
           $current = gh api "repos/$env:GH_REPO/commits/refs/tags/$tag" --jq .sha
           if ($current -cne $env:BUILD_COMMIT) { throw 'The tag moved after the build.' }
           $latest = gh release view --json tagName --jq .tagName
           if ([semver]$version -le [semver]$latest.TrimStart('v')) { throw 'Expected a newer release.' }
-          gh release create $tag --verify-tag --title "Lamma $version" --generate-notes --latest Lamma-Setup.exe Lamma-Setup.exe.sig latest.json SHA256SUMS.txt
+          $download = $manifest.platforms.'windows-x86_64'.url
+          $body = @(
+            "[Download Lamma for Windows (x64)]($download)"
+            $manifest.notes
+            $manifest.notes_ar
+          ) -join "`n`n"
+          gh release create $tag --verify-tag --title "Lamma $version" --notes $body --latest Lamma-Setup.exe Lamma-Setup.exe.sig latest.json SHA256SUMS.txt

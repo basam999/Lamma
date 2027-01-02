@@ -30,6 +30,10 @@ async fn rescan(state: State<'_, Desktop>) -> Reply {
     state.request(Request::Scan).await
 }
 #[tauri::command]
+async fn return_to_gallery(state: State<'_, Desktop>) -> Reply {
+    state.request(Request::ReturnToGallery).await
+}
+#[tauri::command]
 async fn choose_destination(state: State<'_, Desktop>) -> Reply {
     if let Some(dir) = rfd::AsyncFileDialog::new().pick_folder().await {
         return state.request(Request::Folder(dir.path().into())).await;
@@ -104,6 +108,7 @@ fn main() {
             preview,
             gallery,
             rescan,
+            return_to_gallery,
             choose_destination,
             use_suggested_destination,
             reveal_destination,

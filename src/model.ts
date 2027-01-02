@@ -52,6 +52,8 @@ export type Screen = {
     end?: string;
     reason?: string;
     imported: number;
+    ticket?: number;
+    copiedIds?: string[];
   };
 };
 export const initial: Screen = {

@@ -67,6 +67,12 @@ function Sign-Installer {
         if ($useLocalKey) { Remove-Item Env:TAURI_SIGNING_PRIVATE_KEY -ErrorAction SilentlyContinue }
     }
 
+    $notesFile = ".github/release-notes/$version.json"
+    if (Test-Path -LiteralPath $notesFile) {
+        $localized = Get-Content -Raw -LiteralPath $notesFile | ConvertFrom-Json
+        if (!$Notes) { $Notes = $localized.en }
+        if (!$ArabicNotes) { $ArabicNotes = $localized.ar }
+    }
     $metadata = [ordered]@{
         version = $version
         notes = $(if ($Notes) { $Notes } else { "Lamma $version for Windows" })
@@ -104,7 +110,8 @@ function Confirm-Installer {
         $hash = (Get-FileHash -LiteralPath (Join-Path $output $file) -Algorithm SHA256).Hash.ToLowerInvariant()
         "$hash  $file"
     }
-    $checksums | Set-Content -Encoding ascii -LiteralPath "$output/SHA256SUMS.txt"
+    # The publishing runner verifies these Windows artifacts on Linux.
+    [IO.File]::WriteAllText("$output/SHA256SUMS.txt", ($checksums -join "`n") + "`n", [Text.Encoding]::ASCII)
     Write-Output "Verified Lamma v$version in $output"
 }
 

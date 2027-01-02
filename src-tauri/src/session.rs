@@ -20,6 +20,7 @@ use tokio::time::timeout;
 
 pub enum Request {
     Scan,
+    ReturnToGallery,
     Gallery,
     Folder(PathBuf),
     Layout(String),
@@ -233,6 +234,10 @@ impl Worker {
     async fn handle(&mut self, action: Request) -> Result<Value> {
         match action {
             Request::Gallery => return Ok(json!({"ticket":self.ticket,"items":self.items})),
+            Request::ReturnToGallery => {
+                // Dismiss only the result. The USB watcher owns scan invalidation.
+                self.notify(json!({"transfer":null}));
+            }
             Request::Scan => {
                 self.clear();
                 self.notify(json!({"transfer":null,"scan":null}));
@@ -292,13 +297,14 @@ impl Worker {
         let files: Vec<_> = self
             .items
             .iter()
-            .filter(|item| options.ids.contains(&item.id) && !item.copied)
+            .enumerate()
+            .filter_map(|(i, item)| (options.ids.contains(&item.id) && !item.copied).then_some(i))
             .collect();
         ensure!(
             !files.is_empty() && files.len() == options.ids.len(),
             "Selection changed. Scan again."
         );
-        let total: u64 = files.iter().map(|f| f.bytes).sum();
+        let total: u64 = files.iter().map(|&i| self.items[i].bytes).sum();
         ensure!(
             fs4::available_space(root).unwrap_or(u64::MAX) >= total,
             "Insufficient space"
@@ -308,7 +314,8 @@ impl Worker {
         let mut progress = Progress::new(total);
         let mut end = "done";
         let mut reason = None;
-        for item in files {
+        for index in files {
+            let item = &self.items[index];
             if self.stop.load(Ordering::Relaxed) {
                 end = "stopped";
                 break;
@@ -352,12 +359,12 @@ impl Worker {
                 }
                 break;
             }
-            progress.imported += 1;
-            progress.completed += item.bytes;
+            progress.record(&mut self.items[index]);
         }
         self.folder_ui();
         self.notify(json!({"transfer":{"active":false,"end":end,"reason":reason,
-            "imported":progress.imported,"bytes":progress.completed,"totalBytes":total}}));
+            "ticket":self.ticket,"copiedIds":progress.copied_ids,
+            "imported":progress.copied_ids.len(),"bytes":progress.completed,"totalBytes":total}}));
         Ok(())
     }
 }
@@ -368,7 +375,7 @@ struct Progress {
     total: u64,
     received: u64,
     completed: u64,
-    imported: usize,
+    copied_ids: Vec<String>,
 }
 impl Progress {
     fn new(total: u64) -> Self {
@@ -378,8 +385,14 @@ impl Progress {
             total,
             received: 0,
             completed: 0,
-            imported: 0,
+            copied_ids: Vec::new(),
         }
+    }
+    fn record(&mut self, item: &mut Item) {
+        // Only a verified file with a committed library record is a completed copy.
+        item.copied = true;
+        self.completed += item.bytes;
+        self.copied_ids.push(item.id.clone());
     }
     fn report(&mut self, worker: &Worker, file: &Item, converting: bool) {
         self.last_update = Instant::now();
@@ -389,7 +402,35 @@ impl Progress {
         });
         worker.notify(
             json!({"transfer":{"active":true,"bytes":self.received,"totalBytes":self.total,
-            "eta":eta,"name":file.name,"converting":converting,"imported":self.imported}}),
+            "eta":eta,"name":file.name,"converting":converting,"imported":self.copied_ids.len()}}),
         );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn partial_import_marks_only_committed_items_in_the_cached_gallery() {
+        let mut original = Item {
+            id: "6".into(),
+            name: "A.HEIC".into(),
+            kind: "photos",
+            path: "/DCIM/A.HEIC".into(),
+            modified: 0,
+            bytes: 24,
+            taken: "2026-03-10T09:30".into(),
+            copied: false,
+            favorite: true,
+        };
+        let mut unfinished = original.clone();
+        unfinished.id = "3".into();
+        let mut progress = Progress::new(48);
+        progress.record(&mut original);
+        assert!(original.copied);
+        assert!(!unfinished.copied);
+        assert_eq!(progress.completed, 24);
+        assert_eq!(progress.copied_ids, ["6"]);
     }
 }

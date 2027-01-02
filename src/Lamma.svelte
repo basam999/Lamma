@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
   import { listen } from "@tauri-apps/api/event";
   import { invoke } from "@tauri-apps/api/core";
   import { version } from "../package.json";
@@ -66,6 +66,8 @@
     loaded = $state(false);
   const phone = $derived(flow.phone);
   const folder = $derived(flow.folder);
+  let library = $state<HTMLElement>();
+  let savedTop = 0;
   const labels = $derived({
     photos: t("صور", "Photos"),
     livePhotos: t("صور حية", "Live Photos"),
@@ -164,6 +166,7 @@
     localStorage.setItem("mode", dark ? "dark" : "light");
   });
   function land(next: Screen) {
+    const returning = !!flow.transfer && !next.transfer;
     flow = next;
     loaded = true;
     if (next.transfer?.active) {
@@ -184,7 +187,7 @@
       lastTime = 0;
     }
     const key =
-      next.scan?.ready && next.folder && !next.transfer
+      next.scan?.ready && next.folder
         ? JSON.stringify([next.scan.ticket, next.folder.path])
         : "";
     if (key !== previous) {
@@ -194,6 +197,7 @@
       const gen = ++seq;
       gallery = null;
       chosen = new Set();
+      savedTop = 0;
       page = 0;
       reviewing = false;
       peek = null;
@@ -207,6 +211,32 @@
           .catch((reason) => {
             if (gen === seq) error = String(reason);
           });
+    } else if (gallery && key) {
+      const result = next.transfer;
+      if (
+        result &&
+        !result.active &&
+        result.ticket === gallery.ticket &&
+        result.copiedIds?.length
+      ) {
+        const copied = new Set(result.copiedIds);
+        gallery = {
+          ...gallery,
+          items: gallery.items.map((item) =>
+            copied.has(item.id) ? { ...item, copied: true } : item,
+          ),
+        };
+        chosen = new Set([...chosen].filter((id) => !copied.has(id)));
+        page = Math.min(page, Math.max(0, Math.ceil(list.length / 32) - 1));
+      }
+      if (returning) {
+        reviewing = false;
+        const position = savedTop;
+        void tick().then(() => {
+          if (previous === key && !flow.transfer)
+            library?.scrollTo(0, position);
+        });
+      }
     }
   }
   onMount(() => {
@@ -259,6 +289,7 @@
   }
   function copy() {
     if (!gallery || !selected.length || pending) return;
+    if (!reviewing) savedTop = library?.scrollTop ?? 0;
     void send("start_import", {
       selection: {
         ticket: gallery.ticket,
@@ -303,7 +334,7 @@
           لَمّة
         </b><strong>Lamma</strong>
       </div>
-      <span class="demo">{version}</span>
+      <span class="demo" dir="ltr">{version}</span>
     </div>
     <div class="tools">
       {#if phone?.state === "ready"}<div class="device">
@@ -401,14 +432,35 @@
           {t("المجلد قيد الاستخدام.", "Folder in use.")}
         </p>{/if}
 
-      <div class="bottom">
-        <button class="primary" onclick={() => send("rescan")}>
-          {t("إعادة الفحص", "Scan again")}
+      <div class="bottom resultActions">
+        <button
+          class="primary"
+          disabled={!!pending}
+          onclick={() => send("return_to_gallery")}
+        >
+          {#if ar}<ChevronRight size={18} />{:else}<ChevronLeft
+              size={18}
+            />{/if}
+          {gallery && gallery.ticket === run.ticket
+            ? t("العودة للمعرض", "Back to gallery")
+            : t("رجوع", "Back")}
         </button>
-        <button class="secondary" onclick={() => send("reveal_destination")}>
+        <button
+          class="secondary"
+          disabled={!!pending}
+          onclick={() => send("reveal_destination")}
+        >
+          <Folder size={17} />
           {t("فتح المجلد", "Open folder")}
         </button>
       </div>
+      <button
+        class="link scanAgain"
+        disabled={!!pending}
+        onclick={() => send("rescan")}
+      >
+        <RefreshCw size={15} />{t("إعادة الفحص", "Scan again")}
+      </button>
     </section>
   </main>
 {:else if !loaded || phone?.state !== "ready"}
@@ -507,9 +559,10 @@
       </button>
     </section>
   </main>
-{:else}
-  <main class={{ shell: true, reviewing }}>
-    <section class="library">
+{/if}
+{#if gallery && folder && flow.scan?.ready && !isLocked}
+  <main class={{ shell: true, reviewing }} hidden={!!flow.transfer}>
+    <section class="library" bind:this={library}>
       <div class="top">
         <div class="row heading">
           <h1>{t("معرض الآيفون", "iPhone gallery")}</h1>
@@ -798,7 +851,10 @@
     <div class="dock">
       <bdi>{size(bytes)}</bdi><button
         class="primary"
-        onclick={() => (reviewing = true)}
+        onclick={() => {
+          savedTop = library?.scrollTop ?? 0;
+          reviewing = true;
+        }}
       >
         {t("مراجعة ونسخ", "Review and copy")} ({selected.length})
       </button>
