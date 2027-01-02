@@ -219,12 +219,19 @@ mod tests {
     #[test]
     #[ignore = "Run by the release script on the actual signed Windows installer"]
     fn signed_package() {
-        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../release");
+        // Both cargo test and the release verifier run from the crate directory.
+        let dir = std::path::Path::new("../release");
         let mut manifest: Value =
             serde_json::from_slice(&std::fs::read(dir.join("latest.json")).unwrap()).unwrap();
         let mut bytes = std::fs::read(dir.join("Lamma-Setup.exe")).unwrap();
         assert_eq!(manifest["version"], env!("CARGO_PKG_VERSION"));
         assert_eq!(manifest["size"], bytes.len() as u64);
+        assert_eq!(
+            manifest["platforms"]["windows-x86_64"]["signature"],
+            std::fs::read_to_string(dir.join("Lamma-Setup.exe.sig"))
+                .unwrap()
+                .trim()
+        );
         let old = client("0.1.0");
         let update = old.restore_update(manifest.clone()).unwrap().unwrap();
         offer(&update).unwrap();
