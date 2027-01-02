@@ -1,7 +1,7 @@
 use crate::{
-    convert::Format,
     library::{self, Library, Selection},
     phone::{self, Item},
+    transfer::{Batch, End, UsbSource},
 };
 use anyhow::{Context, Result, bail, ensure};
 use base64::{Engine, engine::general_purpose::STANDARD};
@@ -25,6 +25,7 @@ pub enum Request {
     Folder(PathBuf),
     Layout(String),
     Import(Selection),
+    Resume,
     Preview(u64, String),
 }
 
@@ -90,6 +91,7 @@ pub fn launch(app: AppHandle, suggested: PathBuf, config: PathBuf) -> Desktop {
                 items: vec![],
                 previews: None,
                 ticket: 0,
+                pending: None,
             };
             let runtime = tokio::runtime::Builder::new_current_thread()
                 .enable_all()
@@ -139,17 +141,30 @@ struct Worker {
     items: Vec<Item>,
     previews: Option<AfcClient>,
     ticket: u64,
+    // A paused batch owns this scan until the user resumes or leaves its results.
+    pending: Option<Batch>,
 }
 
 impl Worker {
     fn notify(&self, fields: Value) {
-        let mut view = self.view.lock().unwrap();
-        let previous = view.clone();
-        for (k, v) in fields.as_object().unwrap() {
-            view[k] = v.clone()
+        Self::publish(&self.app, &self.view, fields);
+    }
+
+    fn publish(app: &AppHandle, view: &Mutex<Value>, fields: Value) {
+        let Value::Object(fields) = fields else {
+            return;
+        };
+        let mut view = view.lock().unwrap();
+        let mut changed = false;
+        // Do not clone the full file report on every USB poll.
+        for (key, value) in fields {
+            if view.get(&key) != Some(&value) {
+                view[key] = value;
+                changed = true;
+            }
         }
-        if previous != *view {
-            let _ = self.app.emit("screen", &*view);
+        if changed {
+            let _ = app.emit("screen", &*view);
         }
     }
 
@@ -167,6 +182,7 @@ impl Worker {
     }
 
     fn clear(&mut self) {
+        self.pending = None;
         self.device = None;
         self.previews = None;
         self.items.clear();
@@ -174,7 +190,11 @@ impl Worker {
     }
 
     async fn poll(&mut self) {
-        let device = match timeout(Duration::from_secs(4), phone::detect()).await {
+        if self.pending.is_some() {
+            self.poll_pending().await;
+            return;
+        }
+        let device = match timeout(Duration::from_secs(4), phone::detect(None)).await {
             Ok(Ok(Some(d))) => d,
             outcome => {
                 self.clear();
@@ -235,15 +255,21 @@ impl Worker {
         match action {
             Request::Gallery => return Ok(json!({"ticket":self.ticket,"items":self.items})),
             Request::ReturnToGallery => {
-                // Dismiss only the result. The USB watcher owns scan invalidation.
-                self.notify(json!({"transfer":null}));
+                self.pending = None;
+                if self.device.is_none() {
+                    self.clear();
+                    self.notify(json!({"transfer":null,"resume":null,"scan":null,"phone":null}));
+                } else {
+                    self.notify(json!({"transfer":null,"resume":null}));
+                }
             }
             Request::Scan => {
                 self.clear();
-                self.notify(json!({"transfer":null,"scan":null}));
+                self.notify(json!({"transfer":null,"resume":null,"scan":null}));
                 self.poll().await;
             }
             Request::Folder(folder) => {
+                ensure!(self.pending.is_none(), "Finish the current transfer first");
                 ensure!(folder.is_absolute(), "Use an absolute path");
                 std::fs::create_dir_all(&folder)?;
                 let dev = self.device.as_ref().context("Reconnect your iPhone")?;
@@ -253,6 +279,7 @@ impl Worker {
                 self.folder_ui();
             }
             Request::Layout(layout) => {
+                ensure!(self.pending.is_none(), "Finish the current transfer first");
                 ensure!(
                     matches!(layout.as_str(), "dates" | "plain" | "months"),
                     "Invalid layout"
@@ -263,6 +290,9 @@ impl Worker {
             }
             Request::Import(selection) => {
                 self.start(selection).await?;
+            }
+            Request::Resume => {
+                self.resume().await?;
             }
             Request::Preview(ticket, id) => {
                 ensure!(ticket == self.ticket, "Expired");
@@ -288,149 +318,123 @@ impl Worker {
         Ok(Value::Null)
     }
 
+    // Retain the original scan while the cable is out. USB device IDs can
+    // change on reconnect, so only the phone's stable identity is authoritative.
+    async fn poll_pending(&mut self) {
+        let Some(batch) = &self.pending else { return };
+        let found = timeout(Duration::from_secs(4), phone::detect(Some(&batch.phone))).await;
+        let Ok(Ok(Some(device))) = found else {
+            self.disconnected("missing");
+            return;
+        };
+        if device.udid != batch.phone {
+            self.disconnected("other");
+            return;
+        }
+        if self
+            .device
+            .as_ref()
+            .is_some_and(|d| d.udid == device.udid && d.device_id == device.device_id)
+        {
+            return;
+        }
+        let Ok(Ok(afc)) = timeout(Duration::from_secs(8), phone::connect(&device)).await else {
+            self.disconnected("locked");
+            return;
+        };
+        let name = timeout(Duration::from_secs(3), phone::name(&device))
+            .await
+            .ok()
+            .flatten()
+            .unwrap_or_else(|| "iPhone".into());
+        self.device = Some(device);
+        self.previews = Some(afc);
+        self.notify(
+            json!({"phone":{"state":"ready","name":name},"resume":"ready","serviceError":null}),
+        );
+    }
+
+    fn disconnected(&mut self, status: &str) {
+        self.previews = None;
+        self.device = None;
+        self.notify(json!({"phone":null,"resume":status}));
+    }
+
     async fn start(&mut self, options: Selection) -> Result<()> {
+        ensure!(self.pending.is_none(), "Finish the current transfer first");
         ensure!(options.ticket == self.ticket, "Scan again");
         let device = self.device.as_ref().context("Reconnect your iPhone")?;
         let root = self.prefs.folder.as_ref().context("Choose a destination")?;
-        let library = Library::open(root)?;
-        library::refresh(root, &device.udid, &mut self.items)?;
-        let files: Vec<_> = self
-            .items
-            .iter()
-            .enumerate()
-            .filter_map(|(i, item)| (options.ids.contains(&item.id) && !item.copied).then_some(i))
-            .collect();
-        ensure!(
-            !files.is_empty() && files.len() == options.ids.len(),
-            "Selection changed. Scan again."
-        );
-        let total: u64 = files.iter().map(|&i| self.items[i].bytes).sum();
-        ensure!(
-            fs4::available_space(root).unwrap_or(u64::MAX) >= total,
-            "Insufficient space"
-        );
-        let mut afc = timeout(Duration::from_secs(8), phone::connect(device)).await??;
-        self.stop.store(false, Ordering::Relaxed);
-        let mut progress = Progress::new(total);
-        let mut end = "done";
-        let mut reason = None;
-        for index in files {
-            let item = &self.items[index];
-            if self.stop.load(Ordering::Relaxed) {
-                end = "stopped";
-                break;
-            }
-            progress.report(self, item, false);
-            let result: Result<()> = async {
-                let mut stage = library.stage(item, &self.prefs.layout)?;
-                let info =
-                    timeout(Duration::from_secs(10), afc.get_file_info(&*item.path)).await??;
-                ensure!(
-                    info.size as u64 == item.bytes
-                        && info.modified.and_utc().timestamp_nanos_opt() == Some(item.modified),
-                    "File changed, scan again"
-                );
-                phone::download(&mut afc, &item.path, item.bytes, |chunk| {
-                    ensure!(!self.stop.load(Ordering::Relaxed), "Cancelled");
-                    stage.append(chunk)?;
-                    progress.received += chunk.len() as u64;
-                    if progress.last_update.elapsed() >= Duration::from_millis(180) {
-                        progress.report(self, item, false);
-                    }
-                    Ok(())
-                })
-                .await?;
-                progress.report(
-                    self,
-                    item,
-                    Format::from_name(&item.name, options.jpg, options.mp4).is_some(),
-                );
-                let output = stage.finish(item.bytes, &options, &self.stop)?;
-                library.record(&device.udid, item, &output)?;
-                Ok(())
-            }
-            .await;
-            if let Err(err) = result {
-                if self.stop.load(Ordering::Relaxed) {
-                    end = "stopped";
-                } else {
-                    end = "failed";
-                    reason = Some(format!("{} — {err:#}", item.name));
-                }
-                break;
-            }
-            progress.record(&mut self.items[index]);
-        }
-        self.folder_ui();
-        self.notify(json!({"transfer":{"active":false,"end":end,"reason":reason,
-            "ticket":self.ticket,"copiedIds":progress.copied_ids,
-            "imported":progress.copied_ids.len(),"bytes":progress.completed,"totalBytes":total}}));
+        let batch = Batch::new(&device.udid, root, &self.prefs.layout, options, &self.items)?;
+        self.execute(batch).await;
         Ok(())
     }
-}
 
-struct Progress {
-    start: Instant,
-    last_update: Instant,
-    total: u64,
-    received: u64,
-    completed: u64,
-    copied_ids: Vec<String>,
-}
-impl Progress {
-    fn new(total: u64) -> Self {
-        Self {
-            start: Instant::now(),
-            last_update: Instant::now(),
-            total,
-            received: 0,
-            completed: 0,
-            copied_ids: Vec::new(),
-        }
-    }
-    fn record(&mut self, item: &mut Item) {
-        // Only a verified file with a committed library record is a completed copy.
-        item.copied = true;
-        self.completed += item.bytes;
-        self.copied_ids.push(item.id.clone());
-    }
-    fn report(&mut self, worker: &Worker, file: &Item, converting: bool) {
-        self.last_update = Instant::now();
-        let eta = (self.received > 0 && !converting).then(|| {
-            let rate = self.received as f64 / self.start.elapsed().as_secs_f64();
-            ((self.total - self.received) as f64 / rate).ceil() as u64
-        });
-        worker.notify(
-            json!({"transfer":{"active":true,"bytes":self.received,"totalBytes":self.total,
-            "eta":eta,"name":file.name,"converting":converting,"imported":self.copied_ids.len()}}),
-        );
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn partial_import_marks_only_committed_items_in_the_cached_gallery() {
-        let mut original = Item {
-            id: "6".into(),
-            name: "A.HEIC".into(),
-            kind: "photos",
-            path: "/DCIM/A.HEIC".into(),
-            modified: 0,
-            bytes: 24,
-            taken: "2026-03-10T09:30".into(),
-            copied: false,
-            favorite: true,
+    async fn resume(&mut self) -> Result<()> {
+        self.poll_pending().await;
+        let Some(device) = &self.device else {
+            return Ok(());
         };
-        let mut unfinished = original.clone();
-        unfinished.id = "3".into();
-        let mut progress = Progress::new(48);
-        progress.record(&mut original);
-        assert!(original.copied);
-        assert!(!unfinished.copied);
-        assert_eq!(progress.completed, 24);
-        assert_eq!(progress.copied_ids, ["6"]);
+        let root = self.prefs.folder.as_ref().context("Choose a destination")?;
+        let Some(batch) = self.pending.take() else {
+            return Ok(());
+        };
+        if !batch.matches(&device.udid, self.ticket, root) {
+            self.pending = Some(batch);
+            bail!("Transfer no longer matches the original selection");
+        }
+        self.execute(batch).await;
+        Ok(())
+    }
+
+    async fn execute(&mut self, mut batch: Batch) {
+        self.stop.store(false, Ordering::Relaxed);
+        let end = self.copy_batch(&mut batch).await;
+        let result = batch.summary(end, &self.items);
+        self.folder_ui();
+        if end == End::Unplugged {
+            self.device = None;
+            self.previews = None;
+        }
+        let resume = match end {
+            End::Done => None,
+            End::Unplugged => Some("missing"),
+            _ => Some("ready"),
+        };
+        if end != End::Done {
+            self.pending = Some(batch);
+        }
+        let mut update = json!({"transfer":result,"resume":resume});
+        if end == End::Unplugged {
+            update["phone"] = Value::Null;
+        }
+        self.notify(update);
+    }
+
+    async fn copy_batch(&mut self, batch: &mut Batch) -> End {
+        let Some(device) = &self.device else {
+            return End::Unplugged;
+        };
+        let Ok(library) = Library::open(&batch.root) else {
+            return End::Destination;
+        };
+        if library::refresh(&batch.root, &batch.phone, &mut self.items).is_err() {
+            return End::Destination;
+        }
+        let Some(mut usb) = UsbSource::open(device).await else {
+            return End::Unplugged;
+        };
+        let (app, view) = (&self.app, &self.view);
+        batch
+            .run(
+                &mut usb,
+                &library,
+                &mut self.items,
+                &self.stop,
+                |progress| {
+                    Self::publish(app, view, json!({"transfer":progress,"resume":null}));
+                },
+            )
+            .await
     }
 }

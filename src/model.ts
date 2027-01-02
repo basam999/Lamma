@@ -28,6 +28,37 @@ type Folder = {
   free: number;
   layout: "plain" | "months" | "dates";
 };
+export type FailedFile = {
+  name: string;
+  code: "read" | "changed" | "integrity" | "photo" | "video";
+};
+type Transfer = {
+  bytes: number;
+  totalBytes: number;
+  imported: number;
+  total: number;
+  failed: number;
+  skipped: number;
+};
+export type ImportResult = Transfer & {
+  active: false;
+  end: "done" | "failed" | "stopped" | "unplugged" | "full" | "destination";
+  ticket: number;
+  copiedIds: string[];
+  photos: number;
+  videos: number;
+  converted: number;
+  verified: number;
+  elapsedMs: number;
+  remaining: number;
+  failures: FailedFile[];
+};
+type Progress = Transfer & {
+  active: true;
+  eta: number | null;
+  name: string;
+  converting: boolean;
+};
 export type Screen = {
   phone: Connection | null;
   serviceError: string | null;
@@ -42,19 +73,8 @@ export type Screen = {
     phase: string;
     failure?: string;
   } | null;
-  transfer: null | {
-    active: boolean;
-    bytes: number;
-    totalBytes: number;
-    eta?: number;
-    name?: string;
-    converting?: boolean;
-    end?: string;
-    reason?: string;
-    imported: number;
-    ticket?: number;
-    copiedIds?: string[];
-  };
+  resume?: "ready" | "missing" | "other" | "locked" | null;
+  transfer: Progress | ImportResult | null;
 };
 export const initial: Screen = {
   phone: null,

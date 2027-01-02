@@ -4,12 +4,12 @@
   import { invoke } from "@tauri-apps/api/core";
   import { version } from "../package.json";
   import Updates from "./Updates.svelte";
+  import TransferResult from "./TransferResult.svelte";
   import {
     Cable,
     Settings,
     Smartphone,
     Folder,
-    ShieldCheck,
     Heart,
     ArrowDownToLine,
     RefreshCw,
@@ -170,6 +170,8 @@
   });
   function land(next: Screen) {
     const returning = !!flow.transfer && !next.transfer;
+    const previousCount =
+      flow.transfer && !flow.transfer.active ? flow.transfer.copiedIds.length : 0;
     flow = next;
     loaded = true;
     if (next.transfer?.active) {
@@ -220,7 +222,7 @@
         result &&
         !result.active &&
         result.ticket === gallery.ticket &&
-        result.copiedIds?.length
+        result.copiedIds.length > previousCount
       ) {
         const copied = new Set(result.copiedIds);
         gallery = {
@@ -375,6 +377,11 @@
           : t("جارٍ نسخ الملفات", "Copying files")}
       </h2>
       <p>{run.name || "…"}</p>
+      <small>
+        {t("اكتمل نسخ", "Copied")}
+        <bdi>{run.imported}</bdi> {t("من", "of")} <bdi>{run.total}</bdi>
+        {t("ملف", run.total === 1 ? "file" : "files")}
+      </small>
       <progress max={Math.max(1, run.totalBytes)} value={run.bytes}></progress>
       <div class="row">
         <strong>
@@ -407,61 +414,15 @@
     </section>
   </main>
 {:else if flow.transfer}
-  {const run = $derived(flow.transfer)}
-  <main class="waiting">
-    <section class="waitingCard">
-      <div class="runIcon"><ShieldCheck size={30} /></div>
-      <h2>
-        {run.end === "done"
-          ? t("اكتمل النسخ", "Import complete")
-          : t("لم يكتمل النسخ", "Import incomplete")}
-      </h2>
-      <p>
-        {t("العناصر المنسوخة", "Imported items")} · {run.imported} ·
-        <bdi>{size(run.bytes)}</bdi>
-      </p>
-      {#if run.end === "failed"}<p class="error">{run.reason}</p>
-      {:else if run.end === "unplugged"}<p>
-          {t("انقطع اتصال الآيفون. أعد توصيله.", "Reconnect the iPhone.")}
-        </p>
-      {:else if run.end === "full"}<p>
-          {t("مساحة الحفظ غير كافية.", "Insufficient disk space.")}
-        </p>
-      {:else if run.end === "busy"}<p>
-          {t("المجلد قيد الاستخدام.", "Folder in use.")}
-        </p>{/if}
-
-      <div class="bottom resultActions">
-        <button
-          class="primary"
-          disabled={!!pending}
-          onclick={() => send("return_to_gallery")}
-        >
-          {#if ar}<ChevronRight size={18} />{:else}<ChevronLeft
-              size={18}
-            />{/if}
-          {gallery && gallery.ticket === run.ticket
-            ? t("العودة للمعرض", "Back to gallery")
-            : t("رجوع", "Back")}
-        </button>
-        <button
-          class="secondary"
-          disabled={!!pending}
-          onclick={() => send("reveal_destination")}
-        >
-          <Folder size={17} />
-          {t("فتح المجلد", "Open folder")}
-        </button>
-      </div>
-      <button
-        class="link scanAgain"
-        disabled={!!pending}
-        onclick={() => send("rescan")}
-      >
-        <RefreshCw size={15} />{t("إعادة الفحص", "Scan again")}
-      </button>
-    </section>
-  </main>
+  <TransferResult
+    run={flow.transfer}
+    resume={flow.resume}
+    hasGallery={!!gallery && gallery.ticket === flow.transfer.ticket && phone?.state === "ready"}
+    {ar}
+    {size}
+    {send}
+    busy={!!pending}
+  />
 {:else if !loaded || phone?.state !== "ready"}
   <main class="waiting">
     <section class="waitingCard">
@@ -942,7 +903,7 @@
     <Updates
       {ar}
       {version}
-      busy={!!flow.transfer?.active || pending === "start_import"}
+      busy={!!flow.transfer?.active || !!flow.resume || pending === "start_import" || pending === "resume_import"}
       bind:installing
     />
     <button class="primary" disabled={installing} onclick={() => modal.close()}>

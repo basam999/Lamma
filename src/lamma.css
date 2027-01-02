@@ -26,35 +26,39 @@
   box-sizing: border-box;
 }
 :root {
-  --bg: #f5f7fb;
+  --bg: #f5f9f7;
   --paper: #fff;
-  --line: #e1e6ef;
-  --soft: #f4f6fb;
-  --text: #14213a;
-  --sub: #5f6e86;
-  --light: #eff2ff;
-  --brand: #3b55d9;
-  --press: #3b55df;
-  --green: #107459;
-  --mint: #e4f7ef;
-  --bad: #bd3544;
-  --shadow: 0 6px 24px #172a5005;
+  --line: #dce8e3;
+  --soft: #f2f7f5;
+  --text: #142f28;
+  --sub: #546d65;
+  --light: #e4f6ee;
+  --brand: #08694f;
+  --press: #087558;
+  --green: #096a51;
+  --mint: #def6eb;
+  --bad: #b63342;
+  --warn: #8d5109;
+  --amber: #fff3d9;
+  --shadow: 0 6px 24px #10382a08;
   --width: min(94%, 1440px);
   color-scheme: light;
 }
 .dark {
-  --bg: #11141c;
-  --paper: #1c2130;
-  --line: #303849;
-  --soft: #242b3c;
-  --text: #f4f6ff;
-  --sub: #aebbd2;
-  --light: #2c3862;
-  --brand: #a4b7ff;
-  --press: #4762ec;
-  --green: #68dfb4;
-  --mint: #143d35;
+  --bg: #0e1917;
+  --paper: #172723;
+  --line: #30463f;
+  --soft: #20352f;
+  --text: #f5fff9;
+  --sub: #aec7bd;
+  --light: #1c4438;
+  --brand: #92f6cc;
+  --press: #09785b;
+  --green: #7de9bf;
+  --mint: #153c31;
   --bad: #ff98a4;
+  --warn: #ffd285;
+  --amber: #40321e;
   --shadow: none;
   color-scheme: dark;
 }
@@ -298,7 +302,7 @@ header {
 .segment button[aria-pressed="true"] {
   color: var(--brand);
   background: var(--paper);
-  box-shadow: 0 2px 4px #0e204411;
+  box-shadow: 0 2px 4px #0b382611;
   font-weight: 600;
 }
 .filters {
@@ -314,7 +318,7 @@ header {
   border-radius: 10px;
   font-size: 14px;
   background: var(--paper);
-  box-shadow: 0 1px 2px #0d1b3c04;
+  box-shadow: 0 1px 2px #0d3c2904;
 }
 .chip .icon {
   color: var(--sub);
@@ -366,7 +370,7 @@ header {
   display: grid;
   place-items: center;
   background: var(--paper);
-  border: 1.5px solid #92a0b7;
+  border: 1.5px solid #829e94;
 }
 .box.filled {
   background: var(--press);
@@ -427,17 +431,17 @@ header {
   inset: 0;
   background: linear-gradient(
     180deg,
-    #06183221,
+    #061d1521,
     transparent 28%,
     transparent 64%,
-    #060e233b
+    #061c183b
   );
 }
 .selected:after {
   content: "";
   position: absolute;
   inset: 0;
-  border: 2.5px solid #4566f8;
+  border: 2.5px solid #12976e;
   box-shadow: inset 0 0 0 2px white;
   border-radius: inherit;
   pointer-events: none;
@@ -457,13 +461,13 @@ header {
 .tick {
   inset-inline-start: 11px;
   border: 1.8px solid white;
-  background: #08173125;
+  background: #04251b29;
 }
 .tick:hover {
-  background: #284bd9aa;
+  background: #00674cc4;
 }
 .selected .tick {
-  background: #3a57ee;
+  background: #047456;
 }
 .oldTick {
   background: #148260;
@@ -473,7 +477,7 @@ header {
 }
 .expand {
   inset-inline-end: 11px;
-  background: #08173188;
+  background: #021e1688;
   opacity: 0;
   transition: opacity 0.15s;
   height: 28px;
@@ -506,7 +510,7 @@ header {
   display: flex;
   align-items: center;
   gap: 5px;
-  background: #07122b88;
+  background: #061c1688;
   border-radius: 6px;
   padding: 4px 7px;
   font:
@@ -643,7 +647,7 @@ dialog,
   width: 37px;
   height: 22px;
   border-radius: 16px;
-  background: #99a3b6;
+  background: #83998f;
   padding: 3px;
   margin: 0;
   display: flex;
@@ -671,12 +675,12 @@ dialog,
   color: #fff;
   background: var(--press);
   font-size: 16px;
-  box-shadow: 0 4px 9px #3456db15;
+  box-shadow: 0 4px 9px #06523f1a;
   padding: 6px 16px;
   width: 100%;
 }
 .primary:hover:enabled {
-  background: #2d47c7;
+  background: #045b44;
 }
 .safe,
 .hint {
@@ -697,10 +701,10 @@ dialog {
   width: min(458px, 94%);
   max-height: 92dvh;
   padding: 25px;
-  box-shadow: 0 18px 90px #0610262f;
+  box-shadow: 0 18px 90px #031d162f;
 }
 dialog::backdrop {
-  background: #0b152d70;
+  background: #061b1570;
   backdrop-filter: blur(4px);
 }
 .dialogTitle {
@@ -718,18 +722,6 @@ dialog::backdrop {
 }
 .shell[hidden] {
   display: none;
-}
-.resultActions {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(158px, 100%), 1fr));
-}
-.resultActions button {
-  width: 100%;
-  margin: 0;
-}
-.scanAgain {
-  margin-top: 16px;
-  padding: 6px 12px;
 }
 .rangeOptions {
   display: grid;
@@ -859,6 +851,12 @@ input.type {
 .run {
   text-align: center;
 }
+.run .bottom {
+  justify-content: center;
+}
+.run .bottom .secondary {
+  min-width: 154px;
+}
 .runIcon {
   display: grid;
   place-items: center;
@@ -880,6 +878,20 @@ progress {
   width: 100%;
   height: 14px;
   accent-color: var(--press);
+}
+progress[value] {
+  appearance: none;
+  border: 0;
+  border-radius: 20px;
+  overflow: hidden;
+  background: var(--line);
+}
+progress[value]::-webkit-progress-bar {
+  background: var(--line);
+}
+progress[value]::-webkit-progress-value {
+  background: var(--green);
+  border-radius: 20px;
 }
 @media (min-width: 1181px) {
   .chip,
@@ -1204,12 +1216,12 @@ progress {
   place-items: center;
   padding: clamp(16px, 4vh, 46px) 16px;
   background:
-    radial-gradient(ellipse at 32% 15%, #8caffc26, transparent 58%),
-    radial-gradient(ellipse at 75% 78%, #b1a2fc24, transparent 60%), var(--bg);
+    radial-gradient(ellipse at 32% 15%, #6eddb529, transparent 58%),
+    radial-gradient(ellipse at 75% 78%, #9ce5c226, transparent 60%), var(--bg);
 }
 .waitingCard {
   width: min(555px, 100%);
-  box-shadow: 0 20px 70px #1129600c;
+  box-shadow: 0 20px 70px #08392910;
   padding: clamp(20px, 4vh, 44px) clamp(20px, 4vw, 47px) 30px;
   border-radius: 25px;
   border: 1px solid var(--line);
@@ -1221,14 +1233,14 @@ progress {
   width: min(78%, 302px, 46vh);
   aspect-ratio: 320/180;
   margin: 0 auto 22px;
-  --cord: #8ca1da;
-  --rim: #1c294a;
+  --cord: #8cbaad;
+  --rim: #16372e;
 }
 .screen,
 .handset {
   position: absolute;
   background: var(--rim);
-  box-shadow: 0 9px 22px #1a326c21;
+  box-shadow: 0 9px 22px #12362c21;
 }
 .screen {
   left: 10%;
@@ -1256,7 +1268,7 @@ progress {
   left: -9%;
   height: 8%;
   border-radius: 3px 3px 15px 15px;
-  background: linear-gradient(180deg, #b9c9eb, #869acc);
+  background: linear-gradient(180deg, #bcddd0, #80ad9c);
 }
 .screen:before {
   content: "";
@@ -1266,7 +1278,7 @@ progress {
   left: 39%;
   height: 4%;
   border-radius: 0 0 4px 4px;
-  background: #62759e;
+  background: #5d8577;
   z-index: 1;
 }
 .handset {
@@ -1404,7 +1416,7 @@ progress {
   border-radius: 10px;
   overflow: hidden;
   background: white;
-  box-shadow: 0 6px 22px #0f204629;
+  box-shadow: 0 6px 22px #0d352929;
   transform: rotate(-12deg);
 }
 .scanPics > div + div {
@@ -1547,7 +1559,7 @@ progress {
     border-radius: 16px;
     padding: 11px 16px;
     margin-bottom: 8px;
-    box-shadow: 0 -4px 14px #19396b09;
+    box-shadow: 0 -4px 14px #0c382909;
   }
   .dock small {
     margin-top: 2px;

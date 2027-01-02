@@ -167,6 +167,20 @@ pub struct Stage {
     hash: Sha256,
 }
 
+#[derive(Debug)]
+pub enum FileIssue {
+    Integrity,
+    Conversion(Format),
+}
+
+impl std::fmt::Display for FileIssue {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{self:?}")
+    }
+}
+
+impl std::error::Error for FileIssue {}
+
 impl Stage {
     pub fn append(&mut self, chunk: &[u8]) -> Result<()> {
         self.raw.write_all(chunk)?;
@@ -174,7 +188,13 @@ impl Stage {
         Ok(())
     }
 
-    pub fn finish(self, bytes: u64, settings: &Selection, stop: &AtomicBool) -> Result<PathBuf> {
+    pub fn finish(
+        self,
+        bytes: u64,
+        settings: &Selection,
+        stop: &AtomicBool,
+        record: impl FnOnce(&Path) -> Result<()>,
+    ) -> Result<PathBuf> {
         let Self {
             dir,
             name,
@@ -182,7 +202,10 @@ impl Stage {
             hash,
         } = self;
         raw.as_file().sync_all()?;
-        ensure!(raw.as_file().metadata()?.len() == bytes, "Size mismatch");
+        ensure!(
+            raw.as_file().metadata()?.len() == bytes,
+            FileIssue::Integrity
+        );
         let mut disk = Sha256::new();
         let mut reader = File::open(raw.path())?;
         let mut block = vec![0; 256 * 1024];
@@ -195,15 +218,13 @@ impl Stage {
             disk.update(&block[..count]);
         }
         drop(reader);
-        ensure!(
-            hash.finalize() == disk.finalize(),
-            "File integrity check failed"
-        );
+        ensure!(hash.finalize() == disk.finalize(), FileIssue::Integrity);
         ensure!(!stop.load(Ordering::Relaxed), "Cancelled");
         let format = Format::from_name(&name, settings.jpg, settings.mp4);
         let converted = if let Some(fmt) = format {
             let tmp = NamedTempFile::new_in(&dir)?;
-            fmt.write(raw.path(), tmp.path(), stop)?;
+            fmt.write(raw.path(), tmp.path(), stop)
+                .context(FileIssue::Conversion(fmt))?;
             Some(tmp)
         } else {
             None
@@ -211,13 +232,28 @@ impl Stage {
         ensure!(!stop.load(Ordering::Relaxed), "Cancelled");
         let (stem, ext) = name.rsplit_once('.').context("Missing extension")?;
         let (target, original) = reserve_names(&dir, stem, ext, format, settings.keep)?;
+        // Only roll back paths created by this attempt. A retry must not leave
+        // duplicate media if persisting the second file or recording it failed.
+        let keep_original = converted.is_some() && settings.keep;
         if let Some(new) = converted {
-            if settings.keep {
-                raw.persist_noclobber(original)?;
+            if keep_original {
+                raw.persist_noclobber(&original)?;
             }
-            new.persist_noclobber(&target)?;
+            if let Err(err) = new.persist_noclobber(&target) {
+                if keep_original {
+                    fs::remove_file(&original)?;
+                }
+                return Err(err.into());
+            }
         } else {
             raw.persist_noclobber(&target)?;
+        }
+        if let Err(err) = record(&target) {
+            fs::remove_file(&target)?;
+            if keep_original {
+                fs::remove_file(&original)?;
+            }
+            return Err(err);
         }
         Ok(target)
     }
@@ -281,11 +317,12 @@ mod tests {
         fs::write(root.join("A.JPG"), b"before")?;
         let mut stage = db.stage(&data[0], "plain")?;
         stage.append(b"test")?;
-        let target = stage.finish(4, &prefs(), &AtomicBool::new(false))?;
+        let target = stage.finish(4, &prefs(), &AtomicBool::new(false), |path| {
+            db.record("one", &data[0], path)
+        })?;
         assert_eq!(target, root.join("A (1).JPG"));
         assert_eq!(fs::read(root.join("A.JPG"))?, b"before");
         assert_eq!(fs::read(&target)?, b"test");
-        db.record("one", &data[0], &target)?;
         refresh(root, "one", &mut data)?;
         assert!(data[0].copied);
         refresh(root, "two", &mut data)?;
@@ -299,11 +336,31 @@ mod tests {
         let db = Library::open(dir.path())?;
         let mut stage = db.stage(&sample(), "months")?;
         stage.append(b"data")?;
-        assert!(stage.finish(5, &prefs(), &AtomicBool::new(false)).is_err());
+        assert!(
+            stage
+                .finish(5, &prefs(), &AtomicBool::new(false), |_| Ok(()))
+                .is_err()
+        );
         assert_eq!(dir.path().join("2026/03").read_dir()?.count(), 0);
         let stage = db.stage(&sample(), "plain")?;
-        assert!(stage.finish(0, &prefs(), &AtomicBool::new(true)).is_err());
+        assert!(
+            stage
+                .finish(0, &prefs(), &AtomicBool::new(true), |_| Ok(()))
+                .is_err()
+        );
         assert!(!dir.path().join("A.JPG").exists());
+        fs::write(dir.path().join("A.JPG"), b"original")?;
+        let mut stage = db.stage(&sample(), "plain")?;
+        stage.append(b"test")?;
+        assert!(
+            stage
+                .finish(4, &prefs(), &AtomicBool::new(false), |_| bail!(
+                    "database unavailable"
+                ))
+                .is_err()
+        );
+        assert!(!dir.path().join("A (1).JPG").exists());
+        assert_eq!(fs::read(dir.path().join("A.JPG"))?, b"original");
         Ok(())
     }
 

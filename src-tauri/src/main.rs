@@ -3,6 +3,7 @@ mod convert;
 mod library;
 mod phone;
 mod session;
+mod transfer;
 mod updates;
 
 use serde_json::Value;
@@ -77,6 +78,14 @@ async fn start_import(
     state.request(Request::Import(selection)).await
 }
 #[tauri::command]
+async fn resume_import(
+    state: State<'_, Desktop>,
+    operations: State<'_, updates::Operations>,
+) -> Reply {
+    let _guard = operations.reserve().map_err(str::to_owned)?;
+    state.request(Request::Resume).await
+}
+#[tauri::command]
 fn cancel_import(state: State<Desktop>) {
     state.stop.store(true, Ordering::Relaxed);
 }
@@ -114,6 +123,7 @@ fn main() {
             reveal_destination,
             set_layout,
             start_import,
+            resume_import,
             cancel_import,
             install_language,
             updates::lamma_update,

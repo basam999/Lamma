@@ -17,7 +17,7 @@ use std::{
 };
 use tokio::time::timeout;
 
-pub async fn detect() -> Result<Option<UsbmuxdDevice>> {
+pub async fn detect(preferred: Option<&str>) -> Result<Option<UsbmuxdDevice>> {
     let mut mux = UsbmuxdAddr::default().connect(1).await?;
     let mut usb: Vec<_> = mux
         .get_devices()
@@ -25,7 +25,7 @@ pub async fn detect() -> Result<Option<UsbmuxdDevice>> {
         .into_iter()
         .filter(|device| device.connection_type == Connection::Usb)
         .collect();
-    usb.sort_by_key(|device| device.device_id);
+    usb.sort_by_key(|device| (preferred != Some(device.udid.as_str()), device.device_id));
     Ok(usb.into_iter().next())
 }
 

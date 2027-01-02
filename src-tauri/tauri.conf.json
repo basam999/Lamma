@@ -1,6 +1,6 @@
 {
   "productName": "Lamma",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "identifier": "io.github.basam999.lamma",
   "build": {
     "beforeDevCommand": "pnpm dev",
