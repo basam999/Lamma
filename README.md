@@ -1,7 +1,12 @@
 
 <div align="center">
 
-# Lamma | لَمّة
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/Lamma-Bilingual-on-dark.svg">
+    <img alt="Lamma | لَمّة" src="docs/Lamma-Bilingual.svg" width="290">
+  </picture>
+</h1>
 
 **Your memories. Your device. Your control.**
 

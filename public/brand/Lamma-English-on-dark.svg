@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1512" height="400" viewBox="0 0 378 100" role="img" aria-labelledby="name">
+  <title id="name">Lamma</title>
+  <defs>
+    <linearGradient id="forest" x1="20%" y1="0%" x2="78%" y2="100%">
+      <stop stop-color="#14886A"/>
+      <stop offset="1" stop-color="#03513F"/>
+    </linearGradient>
+    <linearGradient id="vertical-mint" x1="20%" y1="0%" x2="12%" y2="100%">
+      <stop stop-color="#92F6CC"/>
+      <stop offset=".6" stop-color="#56DDB0"/>
+      <stop offset="1" stop-color="#20A886"/>
+    </linearGradient>
+    <linearGradient id="horizontal-mint" x1="20%" y1="40%" x2="92%" y2="60%">
+      <stop stop-color="#09956F"/>
+      <stop offset="1" stop-color="#70E7B8"/>
+    </linearGradient>
+    <linearGradient id="sunlight" x1="0%" x2="18%" y1="0%" y2="100%">
+      <stop stop-color="#FFE597"/>
+      <stop offset="1" stop-color="#FFC054"/>
+    </linearGradient>
+  </defs>
+  <rect id="green-tile" width="100" height="100" rx="23" fill="url(#forest)"/>
+  <g id="L-and-horizon">
+    <g id="mint-L">
+      <path id="stem" fill="url(#vertical-mint)" d="M18.5 58V29.5a10.5 10.5 0 0 1 21 0V60L25 67H20Z"/>
+      <path id="base" fill="url(#horizontal-mint)" d="M34 80H70.5a10 10 0 0 0 0-20H39L27 69Z"/>
+    </g>
+    <path id="white-ribbon" fill="#F5FFF9" d="M18.5 55.8C18.5 63.6 24.7 65.6 33.2 59.2L54.1 43.5C61.2 38.2 68 39 73.1 45.3L81.3 55.4C83.2 57.8 81.5 60.1 79 59.1C72.1 56.4 67.7 57.4 61.2 62.3L43.4 75.8C39.9 78.5 37.2 80 33.7 80C24.3 80 18.5 72.1 18.5 60Z"/>
+    <circle id="golden-sun" cx="61.5" cy="25.8" r="9.7" fill="url(#sunlight)"/>
+  </g>
+<g transform="translate(125 23.5) scale(0.84)">
+  <g id="Lamma" fill="none" stroke="#F5FFF9" stroke-width="11.5" stroke-linecap="round" stroke-linejoin="round">
+    <path id="L" d="M8 7V39C8 49.5 13.2 54 23 54H35.5"/>
+    <path id="a-1" transform="translate(45.25 0)" d="M40 19V54M40 37C40 47.05 32.7 55 22 55C11.3 55 4 47.1 4 37S11.3 19 22 19C32.5 19 40 27 40 37Z"/>
+    <path id="m-1" transform="translate(100 0)" d="M4 19V54 M4 36C4 25.6 9.5 19 18.5 19C27.3 19 33 25.6 33 35V54M33 35.5C33 25.6 38.5 19 47.5 19C56.5 19 62 25.6 62 35.5V54"/>
+    <path id="m-2" transform="translate(176.5 0)" d="M4 19V54 M4 36C4 25.6 9.5 19 18.5 19C27.3 19 33 25.6 33 35V54M33 35.5C33 25.6 38.5 19 47.5 19C56.5 19 62 25.6 62 35.5V54"/>
+    <path id="a-2" transform="translate(252.5 0)" d="M40 19V54M40 37C40 47.05 32.7 55 22 55C11.3 55 4 47.1 4 37S11.3 19 22 19C32.5 19 40 27 40 37Z"/>
+  </g>
+</g>
+</svg>

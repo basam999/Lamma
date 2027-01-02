@@ -41,6 +41,9 @@
     gallery = $state.raw<Gallery | null>(null);
   let ar = $state(localStorage.getItem("language") !== "en"),
     dark = $state(localStorage.getItem("mode") === "dark");
+  const wordmark = $derived(
+    `/brand/Lamma-${ar ? "Arabic" : "English"}${dark ? "-on-dark" : ""}.svg`,
+  );
   const t = (a: string, b: string) => (ar ? a : b);
   let pending = $state(""),
     error = $state(""),
@@ -329,11 +332,7 @@
 <header>
   <div class="bar">
     <div class="group">
-      <div class="brand">
-        <img class="logo" src="/lamma.svg" width="40" height="40" alt="" /><b>
-          لَمّة
-        </b><strong>Lamma</strong>
-      </div>
+      <img class="brand" src={wordmark} alt={t("لَمّة", "Lamma")} />
       <span class="demo" dir="ltr">{version}</span>
     </div>
     <div class="tools">

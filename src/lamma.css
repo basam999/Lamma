@@ -153,7 +153,6 @@ bdi {
 }
 .row,
 .bar,
-.brand,
 .tools,
 .group,
 .device,
@@ -188,21 +187,9 @@ header {
   margin: auto;
 }
 .brand {
-  direction: rtl;
-  gap: 9px;
-  white-space: nowrap;
-  line-height: 1;
-}
-.brand b {
-  font:
-    700 28px/1.3 Plex,
-    Tahoma;
-}
-.brand strong {
-  font:
-    650 20px/1 "Segoe UI",
-    sans-serif;
-  letter-spacing: -0.6px;
+  height: 40px;
+  width: auto;
+  flex: none;
 }
 .demo {
   background: var(--soft);
@@ -1065,22 +1052,14 @@ progress {
   .bar {
     height: 62px;
   }
-  .logo {
-    width: 33px;
+  .brand {
     height: 33px;
   }
-  .bar .brand strong,
   .bar .demo,
   .device > .icon,
   .langbtn .icon,
   .sep {
     display: none;
-  }
-  .bar .brand {
-    gap: 5px;
-  }
-  .bar .brand b {
-    font-size: 24px;
   }
   .langbtn {
     font-size: 12px;
@@ -1611,9 +1590,6 @@ progress {
     font-size: 14px;
     padding: 6px 12px;
   }
-  .bar .brand {
-    gap: 4px;
-  }
 }
 @media (max-width: 390px) {
   .device bdi {
@@ -1680,7 +1656,7 @@ progress {
   align-items: center;
   justify-content: center;
   gap: 14px;
-  color: var(--brand);
+  color: var(--green);
   margin: 10px auto 28px;
   direction: ltr;
 }
