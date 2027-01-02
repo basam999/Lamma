@@ -89,7 +89,9 @@ function Confirm-Installer {
     } else {
         Push-Location src-tauri
         try {
-            $result = & $verifier --ignored --exact updates::tests::signed_package
+            # The release test binary uses the Windows GUI subsystem. Pipe its
+            # output so PowerShell waits for the process before reading its exit code.
+            $result = & $verifier --ignored --exact updates::tests::signed_package | Out-String
         } finally {
             Pop-Location
         }
