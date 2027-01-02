@@ -76,7 +76,6 @@ function Sign-Installer {
     $metadata = [ordered]@{
         version = $version
         notes = $(if ($Notes) { $Notes } else { "Lamma $version for Windows" })
-        notes_ar = $(if ($ArabicNotes) { $ArabicNotes } else { "لَمّة $version لنظام ويندوز" })
         pub_date = [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ')
         size = (Get-Item -LiteralPath $installer).Length
         platforms = @{
@@ -86,6 +85,7 @@ function Sign-Installer {
             }
         }
     }
+    if ($ArabicNotes) { $metadata['notes_ar'] = $ArabicNotes }
     $metadata | ConvertTo-Json -Depth 5 | Set-Content -Encoding utf8 -LiteralPath "$output/latest.json"
 }
 

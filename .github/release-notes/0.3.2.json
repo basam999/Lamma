@@ -1,4 +1,3 @@
 {
-  "en": "Lamma has a new green look in light and dark mode. If the cable disconnects, keep Lamma open, reconnect the same iPhone and choose Resume transfer. The results show photos, videos, conversions, verified copies, size and time. Review individual errors and retry just the files that failed.",
-  "ar": "هوية خضراء جديدة في الوضعين الفاتح والداكن. إذا انفصل السلك، أبقِ لَمّة مفتوحًا ووصّل الآيفون نفسه ثم اختر «استئناف النقل». يعرض ملخّص النتائج عدد الصور والفيديوهات والملفات المحوّلة والمتحقق منها وحجم النقل ومدته. تقدر تراجع أسباب التعذّر وتعيد محاولة نسخ الملفات المتعثرة فقط."
+  "en": "- If the cable disconnects, keep Lamma open, reconnect the same iPhone and choose Resume transfer. Lamma picks up at the first unfinished file without rescanning your library.\n- The new transfer summary shows photo and video counts, conversions, verified copies, total size and transfer time.\n- See why individual files failed and retry just those files.\n- Lamma has a new logo and a green color palette in both light and dark mode."
 }

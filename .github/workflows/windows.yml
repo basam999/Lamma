@@ -125,7 +125,8 @@ jobs:
           $download = $manifest.platforms.'windows-x86_64'.url
           $body = @(
             "[Download Lamma for Windows (x64)]($download)"
+            "## What's new"
             $manifest.notes
-            $manifest.notes_ar
+            if ($manifest.notes_ar) { $manifest.notes_ar }
           ) -join "`n`n"
           gh release create $tag --verify-tag --title "Lamma $version" --notes $body --latest Lamma-Setup.exe Lamma-Setup.exe.sig latest.json SHA256SUMS.txt
